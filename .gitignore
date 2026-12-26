@@ -5,3 +5,6 @@ build/
 xcuserdata/
 DerivedData/
 .DS_Store
+
+# Apple's AirPods 3D model. Apple owns it, so it is never committed; the app draws its own model without it.
+Resources/AirPodsPro.usdz

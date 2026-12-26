@@ -2,7 +2,7 @@ import SwiftUI
 import AirCursorCore
 
 enum Pane: String, CaseIterable, Identifiable {
-    case setup, devices, pointer, gestures, shortcuts
+    case setup, devices, closedCase, pointer, gestures, shortcuts
 
     var id: String { rawValue }
 
@@ -10,6 +10,7 @@ enum Pane: String, CaseIterable, Identifiable {
         switch self {
         case .setup: "Setup"
         case .devices: "AirPods"
+        case .closedCase: "Case Mode"
         case .pointer: "Pointer"
         case .gestures: "Clicks & Gestures"
         case .shortcuts: "Shortcuts & General"
@@ -20,6 +21,7 @@ enum Pane: String, CaseIterable, Identifiable {
         switch self {
         case .setup: "checklist"
         case .devices: "airpodspro"
+        case .closedCase: "airpods.chargingcase"
         case .pointer: "cursorarrow.motionlines"
         case .gestures: "hand.tap"
         case .shortcuts: "keyboard"
@@ -42,6 +44,7 @@ struct MainWindowView: View {
                 switch pane ?? .setup {
                 case .setup: SetupView(pane: $pane)
                 case .devices: DevicesView()
+                case .closedCase: CaseModeView()
                 case .pointer: PointerSettingsView()
                 case .gestures: GestureSettingsView()
                 case .shortcuts: GeneralView()

@@ -158,7 +158,10 @@ private struct TourStage: View {
             RadialGradient(colors: [Color.accentColor.opacity(0.28), .clear], center: .center, startRadius: 10, endRadius: 260)
                 .ignoresSafeArea()
 
-            Earbuds3DView(state: stageState, live: controller.live)
+            Earbuds3DView(state: stageState, live: controller.live,
+                          model: controller.settings.inputSource == .closedCase ? .chargingCase : .earbuds,
+                          family: controller.airPodsFamily,
+                          lidOpen: [.openLid, .connecting].contains(controller.caseStatus.stage))
                 .padding(.bottom, 60)
 
             VStack(spacing: 10) {
@@ -318,6 +321,10 @@ extension Trigger {
         case .tiltLeft: "tilt your head left"
         case .tiltRight: "tilt your head right"
         case .dwell: "rest the pointer on it"
+        case .caseTap: "tap the case"
+        case .caseDoubleTap: "tap the case twice"
+        case .caseTripleTap: "tap the case three times"
+        case .caseBackTap: "tap the back of the case"
         }
     }
 }

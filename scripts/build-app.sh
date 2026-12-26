@@ -16,7 +16,7 @@ cd "$(dirname "$0")/.."
 APP_NAME="AirCursor"
 CONFIG="${CONFIG:-release}"
 ARCHS="${ARCHS:-arm64 x86_64}"
-APP="build/${APP_NAME}.app"
+APP="build/AirCursor Plus.app"
 
 arch_flags=()
 for a in $ARCHS; do arch_flags+=(--arch "$a"); done
@@ -47,6 +47,15 @@ if [[ -n "${BUILD_NUMBER:-}" ]]; then
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# Case mode: the Bluetooth helpers that stream motion from AirPods in the closed case (from AirPointer,
+# MIT), the orientation code and the tap sound. Built for the host architecture.
+echo "▸ Building case helpers"
+cp Resources/AirPodsPro.usdz Resources/ClosedCaseOrientation.js Resources/TapClick.wav Resources/LICENSE-cuelume.txt "$APP/Contents/Resources/"
+clang -fobjc-arc -Wall -Wextra -Werror -framework Foundation -framework CoreBluetooth -framework IOBluetooth \
+  CaseHelpers/CaseSustainedRenewal.m -o "$APP/Contents/Resources/ClosedCaseMotion.bin"
+xcrun swiftc -swift-version 5 -O CaseHelpers/ClosedCaseRestore.swift -o "$APP/Contents/Resources/ClosedCaseRestore.bin" \
+  -framework Foundation -framework CoreBluetooth -framework IOBluetooth
+
 if [[ -z "${SIGN_IDENTITY:-}" ]]; then
   SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
     | grep -E '"(Developer ID Application|Apple Development)' | head -1 \
@@ -56,7 +65,10 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 echo "▸ Signing with: $SIGN_IDENTITY"
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
-  codesign --force --deep --sign - --entitlements Resources/AirCursor.entitlements "$APP"
+  for helper in ClosedCaseMotion ClosedCaseRestore; do
+    codesign --force --sign - --identifier "local.aircursor-plus.${helper}" "$APP/Contents/Resources/${helper}.bin"
+  done
+  codesign --force --sign - --entitlements Resources/AirCursor.entitlements "$APP"
   echo "  (ad-hoc: you'll need to re-grant Accessibility after each rebuild)"
 else
   # Apple-issued certificates get a secure timestamp. The self-signed release
@@ -65,6 +77,10 @@ else
     "Developer ID"*|"Apple Development"*) timestamp=(--timestamp) ;;
     *) timestamp=(--timestamp=none) ;;
   esac
+  for helper in ClosedCaseMotion ClosedCaseRestore; do
+    codesign --force --options runtime "${timestamp[@]}" --identifier "local.aircursor-plus.${helper}" \
+      --sign "$SIGN_IDENTITY" "$APP/Contents/Resources/${helper}.bin"
+  done
   codesign --force --options runtime "${timestamp[@]}" \
     --entitlements Resources/AirCursor.entitlements --sign "$SIGN_IDENTITY" "$APP"
 fi

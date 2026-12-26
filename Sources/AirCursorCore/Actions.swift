@@ -5,6 +5,7 @@ public enum Trigger: String, Codable, CaseIterable, Identifiable, Sendable {
     case stemSingle, stemDouble, stemTriple
     case nod, shake, tiltLeft, tiltRight
     case dwell
+    case caseTap, caseDoubleTap, caseTripleTap, caseBackTap
 
     public var id: String { rawValue }
 
@@ -18,10 +19,16 @@ public enum Trigger: String, Codable, CaseIterable, Identifiable, Sendable {
         case .tiltLeft: "Tilt head left"
         case .tiltRight: "Tilt head right"
         case .dwell: "Hover (rest the pointer)"
+        case .caseTap: "Tap the case"
+        case .caseDoubleTap: "Tap the case twice"
+        case .caseTripleTap: "Tap the case three times"
+        case .caseBackTap: "Tap the back of the case"
         }
     }
 
     public var isStem: Bool { self == .stemSingle || self == .stemDouble || self == .stemTriple }
+
+    public var isCase: Bool { self == .caseTap || self == .caseDoubleTap || self == .caseTripleTap || self == .caseBackTap }
 
     public var headGesture: HeadGesture? {
         switch self {
@@ -106,6 +113,10 @@ public struct ActionMap: Codable, Equatable, Sendable {
         .tiltLeft: .none,
         .tiltRight: .none,
         .dwell: .leftClick,
+        .caseTap: .leftClick,
+        .caseDoubleTap: .doubleClick,
+        .caseTripleTap: .none,
+        .caseBackTap: .rightClick,
     ]
 
     private var bindings: [Trigger: PointerAction]

@@ -118,6 +118,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var checkForUpdates: Bool = true
     /// A release the user chose to skip; it isn't announced again automatically.
     public var skippedUpdateVersion: String?
+    /// Head tracking or the closed case.
+    public var inputSource: InputSource = .head
+    public var caseMode = CaseSettings()
 
     public init() {}
 
@@ -137,6 +140,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hasCompletedOnboarding = c.value(.hasCompletedOnboarding, default: d.hasCompletedOnboarding)
         checkForUpdates = c.value(.checkForUpdates, default: d.checkForUpdates)
         skippedUpdateVersion = c.value(.skippedUpdateVersion, default: nil)
+        inputSource = c.value(.inputSource, default: d.inputSource)
+        caseMode = c.value(.caseMode, default: d.caseMode)
     }
 }
 

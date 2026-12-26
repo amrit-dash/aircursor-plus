@@ -55,6 +55,10 @@ final class AppController: ObservableObject {
     /// Headphones are Bluetooth-connected but not playing for this Mac (e.g. still on the
     /// iPhone), so they won't stream head motion here until chosen as the Mac's output.
     @Published private(set) var needsAudioHandoff = false
+    /// Case mode: what the closed-case connection is doing, for the settings window and menu.
+    @Published private(set) var caseStatus = CaseStatus()
+    /// Which AirPods are paired, from the Bluetooth product ID, so the 3D model matches them.
+    @Published private(set) var airPodsFamily: AirPodsFamily = .pro
 
     let pairing = PairingService()
     let updates = UpdateController()
@@ -109,6 +113,13 @@ final class AppController: ObservableObject {
     private var motionLinkReported = false
     private var lastMotionError: String?
     private var started = false
+    // Case mode
+    private(set) var caseSession: ClosedCaseSession?
+    private var caseSequencer = CaseTapSequencer()
+    private var caseArbiter = CaseTapArbiter()
+    private var caseCalibrator: CaseCalibrator?
+    private var heldScroll = false
+    private var heldDrag = false
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
@@ -126,6 +137,10 @@ final class AppController: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        DispatchQueue.global(qos: .utility).async {
+            let family = AirPodsFamily.detect()
+            DispatchQueue.main.async { if family != .unknown { AppController.shared.airPodsFamily = family } }
+        }
         Diagnostics.log.notice("AirCursor starting (accessibility: \(self.accessibilityTrusted, privacy: .public), motion: \(self.motionAuthorization.label, privacy: .public), onboarded: \(self.settings.hasCompletedOnboarding, privacy: .public)) on \(SystemInfo.summary, privacy: .public)")
 
         motion.onSample = { [weak self] s in self?.handle(s) }
@@ -235,7 +250,8 @@ final class AppController: ObservableObject {
 
         trackingEnabled = on
         Diagnostics.log.notice("Tracking \(on ? "on" : "off", privacy: .public)")
-        if on { routeAudioToHeadphonesIfNeeded() }
+        if on, settings.inputSource == .head { routeAudioToHeadphonesIfNeeded() }
+        caseSession?.setPointing(on)
         differentiator.reset()
         smoother.reset()
         cursor = nil
@@ -247,12 +263,12 @@ final class AppController: ObservableObject {
         }
         updateServices()
         if announce {
-            toast(on ? "Head tracking on" : "Head tracking paused",
+            toast(on ? (settings.inputSource == .head ? "Head tracking on" : "Case pointing on") : "Pointing paused",
                   symbol: on ? "cursorarrow.motionlines" : "pause.circle.fill")
         }
     }
 
-    func setMode(_ newMode: TrackingMode) {
+    func setMode(_ newMode: TrackingMode, announce: Bool = true) {
         guard newMode != mode else { return }
         if isDragging { endDrag(at: cursor ?? synth.currentLocation()) }
         mode = newMode
@@ -260,6 +276,7 @@ final class AppController: ObservableObject {
         smoother.reset()
         dwell.reset()
         cursorOverlay.hide()
+        guard announce else { return }
         toast(newMode == .scroll ? "Scroll mode — move your head to scroll" : "Pointer mode",
               symbol: newMode == .scroll ? "arrow.up.and.down.circle.fill" : "cursorarrow")
     }
@@ -385,13 +402,14 @@ final class AppController: ObservableObject {
     // MARK: Services orchestration
 
     private var motionNeeded: Bool {
+        guard settings.inputSource == .head else { return false }
         guard motionAuthorization != .denied, motionAuthorization != .restricted else { return false }
         if trackingEnabled { return true }
         return motionRequested && settings.hasCompletedOnboarding && settings.actions.headGestureCanToggleTracking
     }
 
     private var stemNeeded: Bool {
-        guard settings.stemControlsEnabled else { return false }
+        guard settings.stemControlsEnabled, settings.inputSource == .head else { return false }
         return trackingEnabled || (settings.hasCompletedOnboarding && settings.actions.stemCanToggleTracking)
     }
 
@@ -441,6 +459,7 @@ final class AppController: ObservableObject {
         }
         dwell.settings = settings.dwell
         if !settings.dwell.enabled { cursorOverlay.hide() }
+        applyCaseSettings()
         updateServices()
     }
 
@@ -656,7 +675,8 @@ final class AppController: ObservableObject {
         let dt = min(max(now - (lastFrame ?? now), 0), 0.05)
         lastFrame = now
 
-        let delta = smoother.step(now: now, dt: dt, smoothing: settings.pointer.smoothing)
+        caseFrame(now: now)
+        let delta = smoother.step(now: now, dt: dt, smoothing: activePointer.smoothing)
         syncCursorWithSystem()
         guard var position = cursor else { return }
 
@@ -672,12 +692,12 @@ final class AppController: ObservableObject {
                 lastFrameDelta = 0
             }
         case .scroll:
-            scrollRemainder += delta * (0.6 * settings.pointer.scrollSpeed)
+            scrollRemainder += delta * (0.6 * activePointer.scrollSpeed)
             let sx = scrollRemainder.x.rounded(.towardZero)
             let sy = scrollRemainder.y.rounded(.towardZero)
             if sx != 0 || sy != 0 {
                 scrollRemainder -= Vec2(sx, sy)
-                let sign: Double = settings.pointer.invertScroll ? 1 : -1
+                let sign: Double = activePointer.invertScroll ? 1 : -1
                 // Look down → reveal content below; turn right → reveal content to the right.
                 synth.scroll(vertical: Int32(sy * sign), horizontal: Int32(sx * sign))
             }
@@ -1015,5 +1035,232 @@ enum SystemInfo {
         var buffer = [CChar](repeating: 0, count: size)
         guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
         return String(cString: buffer)
+    }
+}
+
+// MARK: - Case mode
+
+/// The closed-case connection as the UI shows it.
+struct CaseStatus: Equatable {
+    var active = false
+    var stage: ClosedCaseStage = .off
+    var title = "Not connected"
+    var detail = "Put both AirPods in the case and close it, then press Connect."
+    var holdProgress = 0.0
+    var calibrated = false
+    var calibrating: String?
+    var learningTap: String?
+    var lastEnd: String?
+}
+
+extension AppController {
+    /// Pointer tuning for whichever input is in use.
+    var activePointer: PointerSettings {
+        settings.inputSource == .closedCase ? settings.caseMode.pointer : settings.pointer
+    }
+
+    func setInputSource(_ source: InputSource) {
+        guard source != settings.inputSource else { return }
+        if source == .head { disconnectCase() }
+        releaseButtons()
+        smoother.reset()
+        settings.inputSource = source
+    }
+
+    /// Starts the closed-case connection: open the lid, close it, turn the case upright.
+    func connectCase(afterLoss: Bool = false) {
+        if let old = caseSession, old.isActive {
+            old.disconnect { [weak self] in MainActor.assumeIsolated { self?.connectCase(afterLoss: afterLoss) } }
+            return
+        }
+        if settings.inputSource != .closedCase { settings.inputSource = .closedCase }
+        let session = ClosedCaseSession()
+        session.external = true
+        // With screen axes saved from an earlier calibration, the case points as soon as it's held still.
+        session.pointsWhenReady = true
+        session.opensLidFirst = afterLoss
+        session.tapDirection = Self.savedCaseTapDirection
+        caseSession = session
+        caseSequencer.reset()
+        caseCalibrator = nil
+        applyCaseSettings()
+        session.onRates = { [weak self] h, v, host in
+            MainActor.assumeIsolated { self?.caseRates(horizontal: h, vertical: v, hostTime: host) }
+        }
+        session.onCaseTap = { [weak self] back, _ in
+            MainActor.assumeIsolated { self?.caseTapped(back: back) }
+        }
+        session.onFrame = { [weak self] frame in
+            MainActor.assumeIsolated { self?.caseCalibrationFrame(frame) }
+        }
+        session.onUpdate = { [weak self, weak session] _ in
+            MainActor.assumeIsolated {
+                guard let self, let session, self.caseSession === session else { return }
+                self.caseSessionChanged(session)
+            }
+        }
+        session.onEnded = { [weak self, weak session] reason in
+            MainActor.assumeIsolated {
+                guard let self, let session, self.caseSession === session else { return }
+                self.releaseButtons()
+                self.smoother.reset()
+                self.caseStatus.lastEnd = reason
+                // Losing contact (the 30-minute firmware limit, Bluetooth hiccups) reconnects on the next lid open.
+                if session.lostContact {
+                    self.toast("Case connection lost: open and close the lid to continue", symbol: "airpods")
+                    self.connectCase(afterLoss: true)
+                    return
+                }
+                self.caseSessionChanged(session)
+            }
+        }
+        session.beginSession()
+        caseSessionChanged(session)
+    }
+
+    func disconnectCase() {
+        caseCalibrator = nil
+        caseSession?.stopLearningTaps()
+        caseSession?.disconnect()
+        releaseButtons()
+        smoother.reset()
+        if let caseSession { caseSessionChanged(caseSession) }
+    }
+
+    /// Learns the screen directions again: point at the middle, then turn right, then tilt up.
+    func recalibrateCase() {
+        guard let session = caseSession, session.isActive else { return }
+        session.recalibrate()
+        caseCalibrator = CaseCalibrator()
+        caseSessionChanged(session)
+    }
+
+    /// Learns which way your taps push the case: three taps on the front.
+    func teachCaseTap() {
+        guard let session = caseSession, session.isActive else { return }
+        caseStatus.learningTap = "Tap the front of the case three times, with a short pause between taps."
+        session.learnTaps { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                switch event {
+                case .tap(let agreeing, _):
+                    self.caseStatus.learningTap = "Tap \(agreeing) of 3…"
+                case .tooSoft:
+                    self.caseStatus.learningTap = "A little firmer."
+                case .finished(let direction):
+                    let value = [direction.x, direction.y, direction.z]
+                    UserDefaults.standard.set(value, forKey: Self.caseTapDirectionKey)
+                    self.caseSession?.tapDirection = value
+                    self.caseStatus.learningTap = nil
+                    self.toast("Tap learned", symbol: "hand.tap.fill")
+                case .failed:
+                    self.caseStatus.learningTap = "Those taps didn't agree. Try again, all on the front."
+                    self.caseSession?.stopLearningTaps()
+                }
+            }
+        }
+    }
+
+    func applyCaseSettings() {
+        caseSession?.backTapsEnabled = settings.caseMode.backTapEnabled
+        caseSession?.clickSound = settings.caseMode.tapSound
+    }
+
+    // The tap direction learned here, else the one AirPointer learned, else the default.
+    static let caseTapDirectionKey = "caseTapDirection"
+    static var savedCaseTapDirection: [Double]? {
+        let mine = UserDefaults.standard.array(forKey: caseTapDirectionKey) as? [Double]
+        let airPointer = UserDefaults(suiteName: "local.airpointer")?.array(forKey: "tapDirection") as? [Double]
+        return [mine, airPointer].compactMap { $0 }.first { $0.count == 3 }
+    }
+
+    private func caseSessionChanged(_ session: ClosedCaseSession) {
+        // A connection without saved screen directions calibrates on its own as soon as it reaches that step.
+        if session.stage == .calibrating, !session.centerOnly, caseCalibrator == nil { caseCalibrator = CaseCalibrator() }
+        if session.isCalibrated { caseCalibrator = nil }
+        // Pointing follows tracking: calibrated and tracking on means the case drives the pointer.
+        if session.isCalibrated, trackingEnabled, !session.isPointing { session.setPointing(true) }
+        let text = session.stage.instruction
+        caseStatus = CaseStatus(
+            active: session.isActive,
+            stage: session.stage,
+            title: text.title,
+            detail: session.endReason ?? text.detail,
+            holdProgress: session.holdProgress,
+            calibrated: session.isCalibrated,
+            calibrating: caseCalibrator?.instruction,
+            learningTap: caseStatus.learningTap,
+            lastEnd: caseStatus.lastEnd
+        )
+    }
+
+    private func caseCalibrationFrame(_ frame: MotionFrame) {
+        guard var calibrator = caseCalibrator, let session = caseSession else { return }
+        let advanced = calibrator.feed(frame)
+        caseCalibrator = calibrator
+        guard advanced else { return }
+        if calibrator.step == .done, let c = calibrator.center, let r = calibrator.right, let u = calibrator.up {
+            do {
+                try session.applyCalibration(center: c, right: r, up: u)
+                caseCalibrator = nil
+                toast("Case calibrated", symbol: "scope")
+                if !trackingEnabled { setTracking(true) } else { session.setPointing(true) }
+            } catch {
+                caseCalibrator = CaseCalibrator()
+                toast(error.localizedDescription, symbol: "exclamationmark.triangle")
+            }
+        }
+        caseSessionChanged(session)
+    }
+
+    private func caseRates(horizontal: Double, vertical: Double, hostTime: Double) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lastSampleHostTime = now
+        if !motionStreaming { motionStreaming = true }
+        guard trackingEnabled else { return }
+        // Aiming right is like turning the head right (negative yaw); aiming up is like looking up.
+        let rates = AngularRates(timestamp: hostTime, yaw: -horizontal, pitch: vertical, roll: 0)
+        smoother.setTarget(PointerMapper.cursorVelocity(rates: rates, settings: settings.caseMode.pointer), at: now)
+    }
+
+    private func caseTapped(back: Bool) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard caseArbiter.accept(back: back, at: now) else { return }
+        // Taps act at the pointer as it was just before the jolt nudged it.
+        let start = now - 0.08
+        if back {
+            handle(trigger: .caseBackTap, gestureStart: start)
+            return
+        }
+        if let trigger = caseSequencer.tap(at: now, window: settings.caseMode.multiTapWindow,
+                                           longest: settings.actions.longestCaseTapSequence) {
+            handle(trigger: trigger, gestureStart: trigger == .caseTap ? start : nil)
+        }
+    }
+
+    /// Called every frame: fires waiting tap sequences and follows the hold keys.
+    func caseFrame(now: TimeInterval) {
+        if let trigger = caseSequencer.poll(now: now, window: settings.caseMode.multiTapWindow) {
+            handle(trigger: trigger, gestureStart: nil)
+        }
+        guard trackingEnabled else { return }
+        let flags = CGEventSource.flagsState(.combinedSessionState).rawValue
+        let scrollDown = settings.caseMode.scrollHoldKey.isDown(inFlags: flags)
+        let dragDown = settings.caseMode.dragHoldKey.isDown(inFlags: flags)
+        if scrollDown != heldScroll {
+            heldScroll = scrollDown
+            if scrollDown, mode == .pointer { setMode(.scroll, announce: false) } else if !scrollDown, mode == .scroll { setMode(.pointer, announce: false) }
+        }
+        if dragDown != heldDrag {
+            heldDrag = dragDown
+            let point = cursor ?? synth.currentLocation()
+            if dragDown, !isDragging, mode == .pointer {
+                synth.leftDown(at: point)
+                isDragging = true
+                clickFeedback(at: point)
+            } else if !dragDown, isDragging {
+                endDrag(at: point)
+            }
+        }
     }
 }

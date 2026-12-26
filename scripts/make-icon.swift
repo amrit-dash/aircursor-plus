@@ -19,63 +19,88 @@ func draw(in s: CGFloat) {
     let inset = s * 100 / 1024
     let tile = NSRect(x: inset, y: inset, width: s - inset * 2, height: s - inset * 2)
     let tilePath = NSBezierPath(roundedRect: tile, xRadius: tile.width * 0.225, yRadius: tile.width * 0.225)
+    let u = tile.width
+    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: tile.minX + x * u, y: tile.minY + y * u) }
+    func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect { NSRect(x: tile.minX + x * u, y: tile.minY + y * u, width: w * u, height: h * u) }
 
+    // Tile: deep indigo with a drop shadow.
     NSGraphicsContext.saveGraphicsState()
     let shadow = NSShadow()
-    shadow.shadowColor = color(0x000000, 0.35)
-    shadow.shadowBlurRadius = s * 0.025
-    shadow.shadowOffset = NSSize(width: 0, height: -s * 0.012)
+    shadow.shadowColor = color(0x000000, 0.4)
+    shadow.shadowBlurRadius = s * 0.028
+    shadow.shadowOffset = NSSize(width: 0, height: -s * 0.014)
     shadow.set()
-    color(0x1B1F3B).setFill()
+    color(0x0E0B24).setFill()
     tilePath.fill()
     NSGraphicsContext.restoreGraphicsState()
 
     NSGraphicsContext.saveGraphicsState()
     tilePath.addClip()
-    NSGradient(colors: [color(0x2B5BFF), color(0x6A3DF0), color(0x9B3FE0)])!.draw(in: tile, angle: -65)
-    // Soft top sheen
-    NSGradient(colors: [color(0xFFFFFF, 0.22), color(0xFFFFFF, 0)])!
-        .draw(in: NSRect(x: tile.minX, y: tile.midY, width: tile.width, height: tile.height / 2), angle: -90)
+    NSGradient(colors: [color(0x1A1446), color(0x0B0A1E)])!.draw(in: tile, angle: -90)
+    // Violet and blue glows behind the case.
+    NSGradient(colors: [color(0x7B5CFF, 0.7), color(0x7B5CFF, 0.25), color(0x7B5CFF, 0)])!
+        .draw(fromCenter: p(0.47, 0.56), radius: 0, toCenter: p(0.47, 0.56), radius: 0.55 * u, options: [])
+    NSGradient(colors: [color(0x2FB8FF, 0.4), color(0x2FB8FF, 0)])!
+        .draw(fromCenter: p(0.85, 0.12), radius: 0, toCenter: p(0.85, 0.12), radius: 0.45 * u, options: [])
+    // Fine top highlight on the tile edge.
+    NSGradient(colors: [color(0xFFFFFF, 0.16), color(0xFFFFFF, 0)])!.draw(in: r(0, 0.6, 1, 0.4), angle: -90)
     NSGraphicsContext.restoreGraphicsState()
 
-    let u = tile.width // unit
-    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: tile.minX + x * u, y: tile.minY + y * u) }
-
-    let objectShadow = NSShadow()
-    objectShadow.shadowColor = color(0x120A40, 0.45)
-    objectShadow.shadowBlurRadius = s * 0.03
-    objectShadow.shadowOffset = NSSize(width: 0, height: -s * 0.015)
-
-    // Earbud: stem
+    // Motion arcs around the case.
     NSGraphicsContext.saveGraphicsState()
-    objectShadow.set()
-    let stem = NSBezierPath()
-    let stemWidth = 0.105 * u
-    let stemStart = p(0.40, 0.56), stemEnd = p(0.50, 0.20)
-    stem.lineWidth = stemWidth
-    stem.lineCapStyle = .round
-    stem.move(to: stemStart)
-    stem.line(to: stemEnd)
-    color(0xF4F5FA).setStroke()
-    stem.stroke()
-
-    // Earbud: shell
-    let shellRect = NSRect(x: p(0.22, 0.50).x, y: p(0.22, 0.50).y, width: 0.34 * u, height: 0.32 * u)
-    let shell = NSBezierPath(ovalIn: shellRect)
-    NSGradient(colors: [color(0xFFFFFF), color(0xDCDFEA)])!.draw(in: shell, angle: -70)
+    tilePath.addClip()
+    for (radius, alpha, width) in [(0.36, 0.55, 0.018), (0.43, 0.32, 0.014), (0.5, 0.16, 0.011)] as [(CGFloat, CGFloat, CGFloat)] {
+        let arc = NSBezierPath()
+        arc.appendArc(withCenter: p(0.47, 0.49), radius: radius * u, startAngle: 205, endAngle: 285, clockwise: false)
+        arc.lineWidth = width * u
+        arc.lineCapStyle = .round
+        color(0x9FD8FF, alpha).setStroke()
+        arc.stroke()
+    }
     NSGraphicsContext.restoreGraphicsState()
 
-    // Ear tip
-    let tipRect = NSRect(x: p(0.17, 0.57).x, y: p(0.17, 0.57).y, width: 0.15 * u, height: 0.14 * u)
-    NSGradient(colors: [color(0xE9EBF2), color(0xC4C8D6)])!.draw(in: NSBezierPath(ovalIn: tipRect), angle: -70)
+    // The case: a soft pebble, lid and body split by a seam, with a status light.
+    let caseRect = r(0.2, 0.27, 0.54, 0.44)
+    let pebble = NSBezierPath(roundedRect: caseRect, xRadius: 0.17 * u, yRadius: 0.17 * u)
+    NSGraphicsContext.saveGraphicsState()
+    let caseShadow = NSShadow()
+    caseShadow.shadowColor = color(0x05030F, 0.6)
+    caseShadow.shadowBlurRadius = s * 0.04
+    caseShadow.shadowOffset = NSSize(width: 0, height: -s * 0.025)
+    caseShadow.set()
+    color(0xF2F3F8).setFill()
+    pebble.fill()
+    NSGraphicsContext.restoreGraphicsState()
+    NSGraphicsContext.saveGraphicsState()
+    pebble.addClip()
+    NSGradient(colorsAndLocations: (color(0xFFFFFF), 0), (color(0xF3F4FA), 0.45), (color(0xD7DAE6), 0.85), (color(0xC6C9DA), 1))!
+        .draw(in: caseRect, angle: -90)
+    // Violet bounce light on the lower edge and a crisp sheen on the lid.
+    NSGradient(colors: [color(0xA48BFF, 0.35), color(0xA48BFF, 0)])!.draw(in: r(0.2, 0.27, 0.54, 0.14), angle: 90)
+    NSGradient(colors: [color(0xFFFFFF, 0.9), color(0xFFFFFF, 0)])!.draw(in: NSBezierPath(ovalIn: r(0.28, 0.6, 0.3, 0.08)), relativeCenterPosition: .zero)
+    // Seam.
+    let seamY = caseRect.minY + caseRect.height * 0.7
+    let seam = NSBezierPath()
+    seam.move(to: NSPoint(x: caseRect.minX, y: seamY))
+    seam.line(to: NSPoint(x: caseRect.maxX, y: seamY))
+    seam.lineWidth = 0.008 * u
+    color(0x8E92A8, 0.9).setStroke()
+    seam.stroke()
+    let seamLight = NSBezierPath()
+    seamLight.move(to: NSPoint(x: caseRect.minX, y: seamY - 0.008 * u))
+    seamLight.line(to: NSPoint(x: caseRect.maxX, y: seamY - 0.008 * u))
+    seamLight.lineWidth = 0.005 * u
+    color(0xFFFFFF, 0.8).setStroke()
+    seamLight.stroke()
+    NSGraphicsContext.restoreGraphicsState()
+    // Status light with a glow.
+    let led = p(0.47, 0.45)
+    NSGradient(colors: [color(0x4BFF8A, 0.55), color(0x4BFF8A, 0)])!.draw(in: NSBezierPath(ovalIn: NSRect(x: led.x - 0.04 * u, y: led.y - 0.04 * u, width: 0.08 * u, height: 0.08 * u)), relativeCenterPosition: .zero)
+    color(0x3CF07C).setFill()
+    NSBezierPath(ovalIn: NSRect(x: led.x - 0.012 * u, y: led.y - 0.012 * u, width: 0.024 * u, height: 0.024 * u)).fill()
 
-    // Stem tip
-    let capCenter = stemEnd
-    color(0xB7BCCB).setFill()
-    NSBezierPath(ovalIn: NSRect(x: capCenter.x - stemWidth / 2, y: capCenter.y - stemWidth / 2, width: stemWidth, height: stemWidth)).fill()
-
-    // Cursor arrow (tip at top-left), with motion lines
-    let ax = 0.58, ay = 0.52, sc = 0.30
+    // Cursor arrow (tip at top-left), overlapping the case's lower right.
+    let ax = 0.6, ay = 0.46, sc = 0.31
     func a(_ x: CGFloat, _ y: CGFloat) -> NSPoint { p(ax + x * sc, ay - y * sc) }
     let arrow = NSBezierPath()
     arrow.move(to: a(0, 0))
@@ -87,16 +112,22 @@ func draw(in s: CGFloat) {
     arrow.line(to: a(0.73, 0.71))
     arrow.close()
     arrow.lineJoinStyle = .round
-
     NSGraphicsContext.saveGraphicsState()
-    objectShadow.set()
-    color(0xFFFFFF).setFill()
+    let arrowShadow = NSShadow()
+    arrowShadow.shadowColor = color(0x05030F, 0.55)
+    arrowShadow.shadowBlurRadius = s * 0.03
+    arrowShadow.shadowOffset = NSSize(width: 0, height: -s * 0.015)
+    arrowShadow.set()
+    color(0x11102A).setFill()
     arrow.fill()
     NSGraphicsContext.restoreGraphicsState()
-    arrow.lineWidth = 0.022 * u
-    color(0x1B1F3B).setStroke()
+    arrow.lineWidth = 0.026 * u
+    color(0xFFFFFF).setStroke()
     arrow.stroke()
-
+    NSGraphicsContext.saveGraphicsState()
+    arrow.addClip()
+    NSGradient(colors: [color(0x3A2F8F), color(0x14122E)])!.draw(in: arrow.bounds, angle: -90)
+    NSGraphicsContext.restoreGraphicsState()
 }
 
 func render(_ px: Int) -> Data {

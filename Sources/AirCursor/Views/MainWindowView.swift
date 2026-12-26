@@ -57,7 +57,10 @@ struct MainWindowView: View {
             controller.windowVisibilityChanged()
         }
         .onDisappear { controller.windowVisibilityChanged() }
-        .alert("AirCursor", isPresented: Binding(get: { controller.lastError != nil }, set: { if !$0 { controller.clearError() } })) {
+        .onReceive(NotificationCenter.default.publisher(for: .mainShowPane)) { note in
+            if let raw = note.object as? String { pane = Pane(rawValue: raw) }
+        }
+        .alert("AirCursor Plus", isPresented: Binding(get: { controller.lastError != nil }, set: { if !$0 { controller.clearError() } })) {
             Button("OK") { controller.clearError() }
         } message: {
             Text(controller.lastError ?? "")
@@ -442,6 +445,8 @@ struct GeneralView: View {
                 Toggle("Show a ripple where clicks land", isOn: $controller.settings.showClickPulse)
             }
 
+            DetailedModelSection()
+
             Section("Updates") {
                 Toggle("Check for updates automatically", isOn: $controller.settings.checkForUpdates)
                 Text("Once a day AirCursor asks GitHub for the latest release. Nothing about you, your Mac or how you use AirCursor is sent.")
@@ -486,15 +491,15 @@ struct GeneralView: View {
 
             Section("About") {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Made by Muhammad Afham")
+                    Text("AirCursor Plus, by Amrit Dash")
                         .font(.callout.weight(.medium))
-                    Text("Free and open source. If AirCursor helps you, a star on GitHub helps others find it.")
+                    Text("Free and open source. Built on AirCursor by Muhammad Afham (head tracking) and AirPointer by Andy Gao (closed-case motion).")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 14) {
-                        Link("GitHub", destination: URL(string: "https://github.com/m-afham/AirCursor")!)
-                        Link("Share feedback", destination: URL(string: "https://github.com/m-afham/AirCursor/discussions")!)
-                        Link("mafham.dev", destination: URL(string: "https://mafham.dev")!)
+                        Link("GitHub", destination: URL(string: "https://github.com/amrit-dash/aircursor-plus")!)
+                        Link("AirCursor", destination: URL(string: "https://github.com/m-afham/AirCursor")!)
+                        Link("AirPointer", destination: URL(string: "https://github.com/musubipapi/airpointer")!)
                     }
                     .font(.callout)
                     .padding(.top, 2)

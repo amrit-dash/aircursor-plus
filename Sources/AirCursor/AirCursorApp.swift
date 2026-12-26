@@ -17,7 +17,7 @@ struct AirCursorApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("AirCursor", id: WindowID.main) {
+        Window("AirCursor Plus", id: WindowID.main) {
             MainWindowView()
                 .environmentObject(controller)
                 .environmentObject(controller.pairing)
@@ -73,6 +73,8 @@ enum WindowID {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
+            // If the app quit mid-session, give sound and the microphone back to the AirPods.
+            AudioOutputGuard.shared.restoreAfterCrash()
             AppController.shared.start()
             DebugSnapshot.runIfRequested()
             DebugProbe.runIfRequested()

@@ -144,6 +144,7 @@ struct TourView: View {
 // MARK: - Stage (left column)
 
 private struct TourStage: View {
+    @AppStorage(DetailedModel.revisionKey) private var modelRevision = 0
     @EnvironmentObject private var controller: AppController
     @EnvironmentObject private var pairing: PairingService
     let step: TourStep
@@ -162,11 +163,12 @@ private struct TourStage: View {
                           model: controller.settings.inputSource == .closedCase ? .chargingCase : .earbuds,
                           family: controller.airPodsFamily,
                           lidOpen: [.openLid, .connecting].contains(controller.caseStatus.stage))
+                .id(modelRevision)
                 .padding(.bottom, 60)
 
             VStack(spacing: 10) {
                 statusPill
-                Text("AirCursor")
+                Text("AirCursor Plus")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.45))
             }

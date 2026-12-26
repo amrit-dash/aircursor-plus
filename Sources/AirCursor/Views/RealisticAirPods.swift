@@ -37,7 +37,7 @@ enum AirPodsFamily: String, Equatable {
     }
 }
 
-/// The detailed AirPods Pro model (Apple's AR model, bundled as AirPodsPro.usdz), split into the
+/// The detailed AirPods Pro model (Apple's AR model, not part of this repository; see `DetailedModel`), split into the
 /// pair of earbuds and the case with its hinged lid, each centered and scaled to the scene.
 @MainActor
 struct RealisticAirPods {
@@ -55,7 +55,8 @@ struct RealisticAirPods {
         (SCNVector3(-0.2, 0.1, -0.2), SCNVector3(-0.25, 0.35, 0.3)),
         (SCNVector3(0.35, -0.25, 0.5), SCNVector3(-0.15, -0.25, -0.35)),
     ]
-    static var modelURL: URL? = Bundle.main.url(forResource: "AirPodsPro", withExtension: "usdz")
+    /// The file the user added wins; otherwise one that was in Resources/ when this copy was built.
+    static var modelURL: URL? { DetailedModel.isAdded ? DetailedModel.addedURL : DetailedModel.bundledURL }
     private static var cached: SCNScene?
     static func resetCache() { cached = nil }
 

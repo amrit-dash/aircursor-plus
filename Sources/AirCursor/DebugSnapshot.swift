@@ -3,11 +3,12 @@ import SceneKit
 
 extension Notification.Name {
     static let tourShowStep = Notification.Name("AirCursor.tourShowStep")
+    static let mainShowPane = Notification.Name("AirCursor.mainShowPane")
 }
 
-/// Developer tool: renders every guided-tour step to PNG for docs and visual review.
+/// Developer tool: renders every guided-tour step and settings pane to PNG for docs and visual review.
 ///
-///     open build/AirCursor.app --env AIRCURSOR_SNAPSHOT_DIR=/tmp/shots
+///     open "build/AirCursor Plus.app" --env AIRCURSOR_SNAPSHOT_DIR=/tmp/shots
 ///
 /// Off unless the environment variable is set.
 @MainActor
@@ -26,6 +27,15 @@ enum DebugSnapshot {
                 try? await Task.sleep(for: .seconds(1.6))
                 if let window = NSApp.windows.first(where: { $0.title == "Welcome to AirCursor" && $0.isVisible }) {
                     capture(window, to: dir.appendingPathComponent(String(format: "tour-%02d-%@.png", step.rawValue, String(describing: step))))
+                }
+            }
+            AppController.shared.windowOpener?(WindowID.main)
+            try? await Task.sleep(for: .seconds(1))
+            for (index, pane) in Pane.allCases.enumerated() {
+                NotificationCenter.default.post(name: .mainShowPane, object: pane.rawValue)
+                try? await Task.sleep(for: .seconds(1.6))
+                if let window = NSApp.windows.first(where: { $0.title == "AirCursor Plus" && $0.isVisible }) {
+                    capture(window, to: dir.appendingPathComponent(String(format: "pane-%02d-%@.png", index, pane.rawValue)))
                 }
             }
             NSLog("AirCursor: snapshots written to \(dir.path)")

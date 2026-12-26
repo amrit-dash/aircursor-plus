@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 💬 Questions, ideas and show-and-tell
-    url: https://github.com/m-afham/AirCursor/discussions
-    about: Ask a question, suggest an idea, or share how you use AirCursor.
-  - name: 💼 Work with the author
-    url: https://mafham.dev
-    about: Hiring or looking to collaborate? Reach Muhammad Afham, the iOS & macOS engineer behind AirCursor.
+  - name: Problem with the original AirCursor
+    url: https://github.com/m-afham/AirCursor/issues
+    about: For the head-tracking app this one is built on.
+  - name: Problem with AirPointer
+    url: https://github.com/musubipapi/airpointer/issues
+    about: For the closed-case app this one borrows from.

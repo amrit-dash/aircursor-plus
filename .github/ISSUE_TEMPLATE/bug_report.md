@@ -9,7 +9,7 @@ labels: bug
 **What did you expect?**
 
 **Diagnostics**
-Open AirCursor › Settings › Shortcuts & General › Diagnostics, click **Copy diagnostics**, and paste here:
+Open AirCursor Plus › Settings › Shortcuts & General › Diagnostics, click **Copy diagnostics**, and paste here:
 
 ```
 (paste here)
@@ -17,5 +17,7 @@ Open AirCursor › Settings › Shortcuts & General › Diagnostics, click **Cop
 
 **Setup**
 - macOS version:
-- AirPods model:
-- AirCursor version:
+- AirPods model and firmware:
+- Mode (head or case):
+- AirCursor Plus version:
+- Case Mode exit code, if shown:

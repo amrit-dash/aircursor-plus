@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/AirCursor.app (universal: Apple silicon + Intel) and signs it.
+# Builds build/AirCursor Plus.app (universal: Apple silicon + Intel) and signs it.
 #
 #   scripts/build-app.sh                       # auto-picks a signing identity
 #   SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/build-app.sh
@@ -50,7 +50,9 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 # Case mode: the Bluetooth helpers that stream motion from AirPods in the closed case (from AirPointer,
 # MIT), the orientation code and the tap sound. Built for the host architecture.
 echo "▸ Building case helpers"
-cp Resources/AirPodsPro.usdz Resources/ClosedCaseOrientation.js Resources/TapClick.wav Resources/LICENSE-cuelume.txt "$APP/Contents/Resources/"
+cp Resources/ClosedCaseOrientation.js Resources/TapClick.wav Resources/LICENSE-cuelume.txt "$APP/Contents/Resources/"
+# Optional: Apple's AirPods model is not in this repository. Without it the app draws its own.
+if [[ -f Resources/AirPodsPro.usdz ]]; then cp Resources/AirPodsPro.usdz "$APP/Contents/Resources/"; fi
 clang -fobjc-arc -Wall -Wextra -Werror -framework Foundation -framework CoreBluetooth -framework IOBluetooth \
   CaseHelpers/CaseSustainedRenewal.m -o "$APP/Contents/Resources/ClosedCaseMotion.bin"
 xcrun swiftc -swift-version 5 -O CaseHelpers/ClosedCaseRestore.swift -o "$APP/Contents/Resources/ClosedCaseRestore.bin" \

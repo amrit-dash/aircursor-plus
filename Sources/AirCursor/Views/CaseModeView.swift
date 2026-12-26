@@ -3,6 +3,7 @@ import AirCursorCore
 
 /// Settings for pointing with the closed AirPods case: connection, calibration, tuning, taps and hold keys.
 struct CaseModeView: View {
+    @AppStorage(DetailedModel.revisionKey) private var modelRevision = 0
     @EnvironmentObject private var controller: AppController
 
     var body: some View {
@@ -11,7 +12,9 @@ struct CaseModeView: View {
                 Earbuds3DView(state: caseModelState, live: controller.live, model: .chargingCase,
                               family: controller.airPodsFamily,
                               lidOpen: [.openLid, .connecting].contains(controller.caseStatus.stage))
-                    .frame(height: 220)
+                    .id(modelRevision)
+                    // The camera fits its width, so a very wide view would crop the case.
+                    .frame(width: 340, height: 220)
                     .frame(maxWidth: .infinity)
                     .background(LinearGradient(colors: [Color(red: 0.07, green: 0.07, blue: 0.12), Color(red: 0.16, green: 0.13, blue: 0.30)],
                                                startPoint: .top, endPoint: .bottom))
@@ -24,7 +27,7 @@ struct CaseModeView: View {
                     ForEach(InputSource.allCases) { Text($0.displayName).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Text("Case mode streams motion from the AirPods sitting in their closed case, so you can hold the case like a remote. Tested on AirPods Pro 2 and 3. A session ends about 30 minutes after the lid closes (an AirPods firmware limit); open and close the lid to continue.")
+                Text("Case mode streams motion from the AirPods sitting in their closed case, so you can hold the case like a remote. Tested on AirPods Pro 2. A session ends about 30 minutes after the lid closes (an AirPods firmware limit); open and close the lid to continue.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Input") }

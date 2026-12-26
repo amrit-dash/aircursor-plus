@@ -584,7 +584,7 @@ final class AppController: ObservableObject {
     /// Dock and ⌘-Tab so the window can't get lost behind other apps.
     func windowVisibilityChanged() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            let titles: Set<String> = ["AirCursor", "Welcome to AirCursor", UpdateView.windowTitle]
+            let titles: Set<String> = ["AirCursor Plus", "Welcome to AirCursor", UpdateView.windowTitle]
             let anyOpen = NSApp.windows.contains { $0.isVisible && titles.contains($0.title) }
             let policy: NSApplication.ActivationPolicy = anyOpen ? .regular : .accessory
             if NSApp.activationPolicy() != policy {

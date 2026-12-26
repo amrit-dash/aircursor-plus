@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Produces a notarized, stapled build/AirCursor-<version>.dmg for distribution.
+# Produces a notarized, stapled build/AirCursor-Plus-<version>.dmg for distribution.
 #
 # One-time setup:
 #   xcrun notarytool store-credentials AirCursorNotary \
@@ -18,14 +18,14 @@ swift test
 SIGN_IDENTITY="$SIGN_IDENTITY" scripts/build-app.sh
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
-DMG="build/AirCursor-${VERSION}.dmg"
+DMG="build/AirCursor-Plus-${VERSION}.dmg"
 STAGE="build/dmg"
 
 rm -rf "$STAGE" "$DMG"
 mkdir -p "$STAGE"
-cp -R build/AirCursor.app "$STAGE/"
+cp -R "build/AirCursor Plus.app" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "AirCursor" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+hdiutil create -volname "AirCursor Plus" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG"
 
 echo "▸ Notarizing (this can take a few minutes)"

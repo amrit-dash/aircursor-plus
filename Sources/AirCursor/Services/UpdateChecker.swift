@@ -5,12 +5,12 @@ import AirCursorCore
 /// one anonymous GET of public release info, at most once a day (or when the user clicks
 /// "Check Now"), and, only when the user clicks "Install & Relaunch", downloading that
 /// release's archive and signature. No identifiers, cookies, cache or usage data are sent
-/// or stored. GitHub's API requires a User-Agent, which carries only "AirCursor/<version>".
+/// or stored. GitHub's API requires a User-Agent, which carries only "AirCursorPlus/<version>".
 enum UpdateChecker {
-    static let repository = "m-afham/AirCursor"
+    static let repository = "amrit-dash/aircursor-plus"
     static let latestReleaseAPI = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-    /// Always the newest build: the release workflow attaches a stable AirCursor.zip.
-    static let downloadURL = URL(string: "https://github.com/\(repository)/releases/latest/download/AirCursor.zip")!
+    /// The release page. Releases are not signed for in-place install yet, so updates are downloaded by hand.
+    static let downloadURL = URL(string: "https://github.com/\(repository)/releases/latest")!
 
     static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -42,7 +42,7 @@ enum UpdateChecker {
         config.urlCredentialStorage = nil
         config.timeoutIntervalForRequest = timeout
         config.timeoutIntervalForResource = 600
-        config.httpAdditionalHeaders = ["User-Agent": "AirCursor/\(currentVersion)"]
+        config.httpAdditionalHeaders = ["User-Agent": "AirCursorPlus/\(currentVersion)"]
         return URLSession(configuration: config)
     }
 

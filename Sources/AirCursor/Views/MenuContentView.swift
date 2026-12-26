@@ -96,7 +96,7 @@ struct MenuContentView: View {
                 .font(.title2)
                 .foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 1) {
-                Text("AirCursor").font(.headline)
+                Text("AirCursor Plus").font(.headline)
                 Text(controller.statusText).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

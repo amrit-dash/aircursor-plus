@@ -24,3 +24,6 @@ jobs:
 
       - name: Build app bundle (arm64)
         run: ARCHS=arm64 SIGN_IDENTITY=- scripts/build-app.sh
+
+      - name: Check the Bluetooth helper offline
+        run: '"build/AirCursor Plus.app/Contents/Resources/ClosedCaseMotion.bin" --self-test'

@@ -57,7 +57,7 @@ struct UpdateView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("To install").font(.headline)
-                        step(1, "Click Download. AirCursor.zip goes to your Downloads folder.")
+                        step(1, "Click Download to open the release page, then download the zip.")
                         step(2, "Open the zip, then quit AirCursor from its menu bar icon.")
                         step(3, "Drag the new AirCursor into Applications and choose Replace.")
                         step(4, "Open it. If the pointer doesn’t move, switch AirCursor off and on in Privacy & Security › Accessibility.")

@@ -68,6 +68,56 @@ public enum HoldKey: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+extension HoldKey {
+    /// True if a modifier other than this one is down in raw `CGEventFlags` bits.
+    public func hasOtherModifier(inFlags raw: UInt64) -> Bool {
+        let all = Self.shiftMask | Self.controlMask | Self.optionMask | Self.commandMask
+        return raw & all & ~(masks?.any ?? 0) != 0
+    }
+}
+
+/// Decides when holding the drag key means a drag rather than a keyboard shortcut.
+///
+/// The button goes down only once the key has been held on its own for `delay` seconds and the
+/// pointer has moved `distance` points. A key press, click or second modifier before that means the
+/// key was for something else, and it is ignored until released.
+public struct DragHoldGate: Sendable {
+    public enum Change: Equatable, Sendable { case begin(x: Double, y: Double), end }
+    public static let delay: TimeInterval = 0.25
+    public static let distance = 6.0
+    private enum State { case idle, waiting(since: TimeInterval, x: Double, y: Double), dragging, ignored }
+    private var state = State.idle
+
+    public init() {}
+
+    /// When the key went down, while it could still become a drag.
+    public var waitingSince: TimeInterval? {
+        if case .waiting(let since, _, _) = state { return since }
+        return nil
+    }
+
+    /// `interrupted` is true if anything else was pressed since `waitingSince`.
+    public mutating func update(held: Bool, interrupted: Bool, x: Double, y: Double, now: TimeInterval) -> Change? {
+        guard held else {
+            defer { state = .idle }
+            if case .dragging = state { return .end }
+            return nil
+        }
+        switch state {
+        case .idle:
+            state = interrupted ? .ignored : .waiting(since: now, x: x, y: y)
+        case .waiting(let since, let startX, let startY):
+            if interrupted { state = .ignored; return nil }
+            guard now - since >= Self.delay, hypot(x - startX, y - startY) >= Self.distance else { return nil }
+            state = .dragging
+            // Grab what was under the pointer when the key went down, not where it has moved to.
+            return .begin(x: startX, y: startY)
+        case .dragging, .ignored: break
+        }
+        return nil
+    }
+}
+
 /// Settings for pointing with the closed case.
 public struct CaseSettings: Codable, Equatable, Sendable {
     /// The case is held in a hand that steadies far better than a head turns, so it gets its own
@@ -87,7 +137,7 @@ public struct CaseSettings: Codable, Equatable, Sendable {
     public var multiTapWindow: Double = 0.32
     /// Hold to scroll: the pointer stays put and moving the case scrolls.
     public var scrollHoldKey: HoldKey = .leftOption
-    /// Hold to drag: the button goes down while held and comes up on release.
+    /// Hold to drag: the button goes down once the pointer moves and comes up on release. See `DragHoldGate`.
     public var dragHoldKey: HoldKey = .leftCommand
     /// A short click sound on each tap.
     public var tapSound: Bool = true

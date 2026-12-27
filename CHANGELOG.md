@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+**Fixed**
+- Shortcuts that use the drag key, such as ⌘C, no longer press the mouse button. A drag starts only when the key is held alone and the pointer moves.
+
 ## 1.1.0
 
 First version of AirCursor Plus, based on AirCursor 1.0.7 and AirPointer `a73cc79`.

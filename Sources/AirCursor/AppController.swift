@@ -120,6 +120,7 @@ final class AppController: ObservableObject {
     private var caseCalibrator: CaseCalibrator?
     private var heldScroll = false
     private var heldDrag = false
+    private var dragGate = DragHoldGate()
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
@@ -1251,16 +1252,27 @@ extension AppController {
             heldScroll = scrollDown
             if scrollDown, mode == .pointer { setMode(.scroll, announce: false) } else if !scrollDown, mode == .scroll { setMode(.pointer, announce: false) }
         }
-        if dragDown != heldDrag {
-            heldDrag = dragDown
-            let point = cursor ?? synth.currentLocation()
-            if dragDown, !isDragging, mode == .pointer {
-                synth.leftDown(at: point)
-                isDragging = true
-                clickFeedback(at: point)
-            } else if !dragDown, isDragging {
-                endDrag(at: point)
-            }
+        guard dragDown || heldDrag else { return }
+        heldDrag = dragDown
+        let point = cursor ?? synth.currentLocation()
+        switch dragGate.update(held: dragDown, interrupted: dragInterrupted(flags: flags, now: now), x: point.x, y: point.y, now: now) {
+        case .begin(let x, let y):
+            let start = CGPoint(x: x, y: y)
+            synth.leftDown(at: start)
+            isDragging = true
+            clickFeedback(at: start)
+        case .end where isDragging:
+            endDrag(at: point)
+        default: break
+        }
+    }
+
+    /// Whether the drag key is being used for something else, such as ⌘C or a ⌘-click.
+    private func dragInterrupted(flags: UInt64, now: TimeInterval) -> Bool {
+        if isDragging || mode != .pointer || settings.caseMode.dragHoldKey.hasOtherModifier(inFlags: flags) { return true }
+        guard let since = dragGate.waitingSince else { return false }
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown].contains {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < now - since
         }
     }
 }

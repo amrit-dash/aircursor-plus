@@ -109,7 +109,7 @@ struct CaseModeView: View {
                 Picker("Hold to drag", selection: $controller.settings.caseMode.dragHoldKey) {
                     ForEach(HoldKey.allCases) { Text($0.displayName).tag($0) }
                 }
-                Text("While the scroll key is held, the pointer stays put and moving the case scrolls. While the drag key is held, the mouse button stays down, so you can move windows, sliders or select text. Holding ⌘ also turns a tap into a ⌘-click, so pick a key you don't need for that. These keys work in head mode too.")
+                Text("While the scroll key is held, the pointer stays put and moving the case scrolls. Hold the drag key and move to drag windows, sliders or select text; let go to drop. Shortcuts such as ⌘C don't start a drag. Holding ⌘ also turns a tap into a ⌘-click. These keys work in head mode too.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Hold keys") }

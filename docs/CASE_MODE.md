@@ -22,7 +22,7 @@ The first time, hold three poses when asked: at the middle of the screen, turned
 | Smoothing | 0.60 | Higher is smoother and trails a little more |
 | Multi-tap window | 0.32 s | How long a tap waits for a second or third. With no double or triple action set, a single tap acts at once |
 | Hold to scroll | Left ⌥ | The pointer stays put and movement scrolls |
-| Hold to drag | Left ⌘ | The mouse button stays down |
+| Hold to drag | Left ⌘ | Hold it alone for a moment and move to drag. Pressing another key or clicking first cancels it |
 
 ## Side effects
 

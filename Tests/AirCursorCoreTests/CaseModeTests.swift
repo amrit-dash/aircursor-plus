@@ -51,6 +51,32 @@ final class CaseModeTests: XCTestCase {
         XCTAssertFalse(HoldKey.none.isDown(inFlags: .max))
     }
 
+    func testDragStartsWhereTheKeyWentDownOnceThePointerMoves() {
+        var g = DragHoldGate()
+        XCTAssertNil(g.update(held: true, interrupted: false, x: 100, y: 100, now: 1))
+        XCTAssertNil(g.update(held: true, interrupted: false, x: 120, y: 100, now: 1.1), "too soon")
+        XCTAssertEqual(g.update(held: true, interrupted: false, x: 120, y: 100, now: 1.3), .begin(x: 100, y: 100))
+        XCTAssertNil(g.update(held: true, interrupted: true, x: 200, y: 100, now: 2), "a key press doesn't drop a drag")
+        XCTAssertEqual(g.update(held: false, interrupted: false, x: 200, y: 100, now: 3), .end)
+        XCTAssertNil(g.update(held: false, interrupted: false, x: 200, y: 100, now: 4))
+    }
+
+    func testShortcutsNeverStartADrag() {
+        var g = DragHoldGate()
+        _ = g.update(held: true, interrupted: false, x: 0, y: 0, now: 1)
+        XCTAssertNil(g.update(held: true, interrupted: true, x: 2, y: 0, now: 1.1))
+        XCTAssertNil(g.update(held: true, interrupted: false, x: 90, y: 0, now: 5), "ignored until released")
+        XCTAssertNil(g.update(held: false, interrupted: false, x: 90, y: 0, now: 6))
+        _ = g.update(held: true, interrupted: false, x: 0, y: 0, now: 7)
+        XCTAssertNil(g.update(held: true, interrupted: false, x: 3, y: 0, now: 20), "a still pointer never presses")
+        XCTAssertNil(g.update(held: false, interrupted: false, x: 3, y: 0, now: 21))
+    }
+
+    func testOtherModifiersAreNoticed() {
+        XCTAssertFalse(HoldKey.leftCommand.hasOtherModifier(inFlags: 0x100000 | 0x08))
+        XCTAssertTrue(HoldKey.leftCommand.hasOtherModifier(inFlags: 0x100000 | 0x08 | 0x20000))
+    }
+
     func testLongestSequenceFollowsBindings() {
         var map = ActionMap()
         XCTAssertEqual(map.longestCaseTapSequence, 2, "double tap double-clicks by default")

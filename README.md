@@ -88,12 +88,12 @@ These are the defaults. You can change every one of them in Settings.
 | Press once / twice / three times | Left click / right click / scroll mode |
 | **Hold a key (both modes)** | |
 | Hold left <kbd>⌥</kbd> | The pointer stays put and your movement scrolls |
-| Hold left <kbd>⌘</kbd> | Drag: the button is down until you let go |
+| Hold left <kbd>⌘</kbd> | Hold it and move to drag, let go to drop |
 
 **Shortcuts:** <kbd>⌃⌥T</kbd> pause · <kbd>⌃⌥S</kbd> scroll mode · <kbd>⌃⌥C</kbd> recenter · <kbd>⌃⌥D</kbd> drag
 
 > [!TIP]
-> Left <kbd>⌘</kbd> also starts a drag when you use it for a normal shortcut such as <kbd>⌘C</kbd> while pointing is on. If that gets in your way, choose another key or **Off** under **Case Mode › Hold keys**.
+> Shortcuts such as <kbd>⌘C</kbd> don't start a drag. It begins only when you hold the key by itself and move the pointer. You can choose another key under **Case Mode › Hold keys**.
 
 ---
 
